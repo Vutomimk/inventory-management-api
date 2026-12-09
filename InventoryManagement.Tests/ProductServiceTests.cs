@@ -1,4 +1,4 @@
-using InventoryManagement.Application.DTOs.Products;
+﻿using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Application.Services;
 using InventoryManagement.Domain.Entities;
@@ -167,6 +167,95 @@ public class ProductServiceTests
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task GetAllAsync_ShouldReturnCorrectPaginationMetadata()
+    {
+        var service = CreateService();
+
+        for (var i = 1; i <= 3; i++)
+        {
+            await service.CreateAsync(new CreateProductDto
+            {
+                Name = $"Product {i}",
+                SKU = $"PROD-{i:000}",
+                UnitPrice = 100 * i
+            });
+        }
+
+        var result = await service.GetAllAsync(
+            null, null, null, null, null, "name", false, 2, 1);
+
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(3, result.TotalPages);
+        Assert.Equal(2, result.Page);
+        Assert.Equal(1, result.PageSize);
+        Assert.True(result.HasPreviousPage);
+        Assert.True(result.HasNextPage);
+        Assert.Single(result.Items);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_ShouldFilterByCategory()
+    {
+        _categories.Add(new Category
+        {
+            Id = 1,
+            Name = "Laptops",
+            IsActive = true
+        });
+
+        var service = CreateService();
+
+        await service.CreateAsync(new CreateProductDto
+        {
+            Name = "Dell Laptop",
+            SKU = "DELL-001",
+            UnitPrice = 15000,
+            CategoryId = 1
+        });
+
+        await service.CreateAsync(new CreateProductDto
+        {
+            Name = "Mouse",
+            SKU = "MOUSE-001",
+            UnitPrice = 250
+        });
+
+        var result = await service.GetAllAsync(
+            null, null, null, null, 1, "name", false, 1, 10);
+
+        Assert.Single(result.Items);
+        Assert.Equal("Dell Laptop", result.Items[0].Name);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_ShouldSortProductsByPrice()
+    {
+        var service = CreateService();
+
+        await service.CreateAsync(new CreateProductDto
+        {
+            Name = "Expensive Product",
+            SKU = "EXP-001",
+            UnitPrice = 900
+        });
+
+        await service.CreateAsync(new CreateProductDto
+        {
+            Name = "Cheap Product",
+            SKU = "CHEAP-001",
+            UnitPrice = 100
+        });
+
+        var ascending = await service.GetAllAsync(
+            null, null, null, null, null, "price", false, 1, 10);
+
+        var descending = await service.GetAllAsync(
+            null, null, null, null, null, "price", true, 1, 10);
+
+        Assert.Equal("Cheap Product", ascending.Items[0].Name);
+        Assert.Equal("Expensive Product", descending.Items[0].Name);
+    }
     private sealed class FakeProductRepository : IProductRepository
     {
         private readonly List<Product> _products = [];
@@ -183,6 +272,9 @@ public class ProductServiceTests
             decimal? minPrice,
             decimal? maxPrice,
             bool? inStockOnly,
+            int? categoryId,
+            string sortBy,
+            bool sortDescending,
             int page,
             int pageSize)
         {
@@ -205,17 +297,32 @@ public class ProductServiceTests
             if (inStockOnly == false)
                 query = query.Where(p => p.QuantityInStock == 0);
 
+            if (categoryId.HasValue)
+                query = query.Where(p => p.CategoryId == categoryId.Value);
+
+            query = (sortBy.ToLowerInvariant(), sortDescending) switch
+            {
+                ("price", false) => query.OrderBy(p => p.UnitPrice),
+                ("price", true) => query.OrderByDescending(p => p.UnitPrice),
+                ("quantityinstock", false) => query.OrderBy(p => p.QuantityInStock),
+                ("quantityinstock", true) => query.OrderByDescending(p => p.QuantityInStock),
+                ("createdatutc", false) => query.OrderBy(p => p.CreatedAtUtc),
+                ("createdatutc", true) => query.OrderByDescending(p => p.CreatedAtUtc),
+                ("sku", false) => query.OrderBy(p => p.SKU),
+                ("sku", true) => query.OrderByDescending(p => p.SKU),
+                ("name", true) => query.OrderByDescending(p => p.Name),
+                _ => query.OrderBy(p => p.Name)
+            };
+
             var total = query.Count();
 
             var items = query
-                .OrderBy(p => p.Name)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToList();
 
             return Task.FromResult<(IReadOnlyList<Product>, int)>((items, total));
         }
-
         public Task<Product?> GetByIdAsync(int id) =>
             Task.FromResult(_products.FirstOrDefault(p => p.Id == id));
 
@@ -286,3 +393,6 @@ public class ProductServiceTests
         public Task SaveChangesAsync() => Task.CompletedTask;
     }
 }
+
+
+

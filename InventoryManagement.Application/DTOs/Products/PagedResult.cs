@@ -1,4 +1,3 @@
-
 namespace InventoryManagement.Application.DTOs.Products;
 
 public class PagedResult<T>
@@ -12,5 +11,10 @@ public class PagedResult<T>
     public int TotalCount { get; set; }
 
     public int TotalPages =>
+        PageSize <= 0 ? 0 :
         (int)Math.Ceiling((double)TotalCount / PageSize);
+
+    public bool HasPreviousPage => Page > 1;
+
+    public bool HasNextPage => Page < TotalPages;
 }

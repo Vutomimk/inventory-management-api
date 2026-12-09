@@ -14,14 +14,22 @@ public class ProductRepository(InventoryDbContext context) : IProductRepository
             .Include(p => p.Supplier);
 
     public async Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(
-        string? search, decimal? minPrice, decimal? maxPrice,
-        bool? inStockOnly, int page, int pageSize)
+        string? search,
+        decimal? minPrice,
+        decimal? maxPrice,
+        bool? inStockOnly,
+        int? categoryId,
+        string sortBy,
+        bool sortDescending,
+        int page,
+        int pageSize)
     {
         var query = ProductQuery();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
+
             query = query.Where(p =>
                 p.Name.Contains(term) ||
                 p.SKU.Contains(term) ||
@@ -41,10 +49,34 @@ public class ProductRepository(InventoryDbContext context) : IProductRepository
                 : query.Where(p => p.QuantityInStock == 0);
         }
 
+        if (categoryId.HasValue)
+            query = query.Where(p => p.CategoryId == categoryId.Value);
+
         var totalCount = await query.CountAsync();
 
+        query = (sortBy.ToLowerInvariant(), sortDescending) switch
+        {
+            ("price", false) => query.OrderBy(p => p.UnitPrice).ThenBy(p => p.Id),
+            ("price", true) => query.OrderByDescending(p => p.UnitPrice).ThenBy(p => p.Id),
+
+            ("quantityinstock", false) =>
+                query.OrderBy(p => p.QuantityInStock).ThenBy(p => p.Id),
+            ("quantityinstock", true) =>
+                query.OrderByDescending(p => p.QuantityInStock).ThenBy(p => p.Id),
+
+            ("createdatutc", false) =>
+                query.OrderBy(p => p.CreatedAtUtc).ThenBy(p => p.Id),
+            ("createdatutc", true) =>
+                query.OrderByDescending(p => p.CreatedAtUtc).ThenBy(p => p.Id),
+
+            ("sku", false) => query.OrderBy(p => p.SKU).ThenBy(p => p.Id),
+            ("sku", true) => query.OrderByDescending(p => p.SKU).ThenBy(p => p.Id),
+
+            ("name", true) => query.OrderByDescending(p => p.Name).ThenBy(p => p.Id),
+            _ => query.OrderBy(p => p.Name).ThenBy(p => p.Id)
+        };
+
         var items = await query
-            .OrderBy(p => p.Name)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();

@@ -10,14 +10,22 @@ public class ProductService(
     ISupplierRepository supplierRepository) : IProductService
 {
     public async Task<PagedResult<ProductResponseDto>> GetAllAsync(
-        string? search, decimal? minPrice, decimal? maxPrice,
-        bool? inStockOnly, int page, int pageSize)
+        string? search,
+        decimal? minPrice,
+        decimal? maxPrice,
+        bool? inStockOnly,
+        int? categoryId,
+        string sortBy,
+        bool sortDescending,
+        int page,
+        int pageSize)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var result = await repository.GetPagedAsync(
-            search, minPrice, maxPrice, inStockOnly, page, pageSize);
+            search, minPrice, maxPrice, inStockOnly,
+            categoryId, sortBy, sortDescending, page, pageSize);
 
         return new PagedResult<ProductResponseDto>
         {
