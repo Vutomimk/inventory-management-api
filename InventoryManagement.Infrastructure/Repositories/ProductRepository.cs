@@ -7,24 +7,21 @@ namespace InventoryManagement.Infrastructure.Repositories;
 
 public class ProductRepository(InventoryDbContext context) : IProductRepository
 {
-    public async Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(
-        string? search,
-        decimal? minPrice,
-        decimal? maxPrice,
-        bool? inStockOnly,
-        int page,
-        int pageSize)
-    {
-        var query = context.Products
+    private IQueryable<Product> ProductQuery() =>
+        context.Products
             .AsNoTracking()
             .Include(p => p.Category)
-            .Include(p => p.Supplier)
-            .AsQueryable();
+            .Include(p => p.Supplier);
+
+    public async Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(
+        string? search, decimal? minPrice, decimal? maxPrice,
+        bool? inStockOnly, int page, int pageSize)
+    {
+        var query = ProductQuery();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-
             query = query.Where(p =>
                 p.Name.Contains(term) ||
                 p.SKU.Contains(term) ||
@@ -55,17 +52,13 @@ public class ProductRepository(InventoryDbContext context) : IProductRepository
         return (items, totalCount);
     }
 
-    public Task<Product?> GetByIdAsync(int id)
-    {
-        return context.Products
+    public Task<Product?> GetByIdAsync(int id) =>
+        context.Products
             .Include(p => p.Category)
             .Include(p => p.Supplier)
             .FirstOrDefaultAsync(p => p.Id == id);
-    }
 
-    public Task<bool> SkuExistsAsync(
-        string sku,
-        int? excludeProductId = null)
+    public Task<bool> SkuExistsAsync(string sku, int? excludeProductId = null)
     {
         var query = context.Products.Where(p => p.SKU == sku);
 
@@ -81,14 +74,24 @@ public class ProductRepository(InventoryDbContext context) : IProductRepository
         await context.SaveChangesAsync();
     }
 
-    public Task SaveChangesAsync()
-    {
-        return context.SaveChangesAsync();
-    }
+    public Task SaveChangesAsync() => context.SaveChangesAsync();
 
     public async Task DeleteAsync(Product product)
     {
         context.Products.Remove(product);
         await context.SaveChangesAsync();
     }
+
+    public async Task<IReadOnlyList<Product>> GetLowStockAsync() =>
+        await ProductQuery()
+            .Where(p => p.QuantityInStock > 0 &&
+                        p.QuantityInStock <= p.MinimumStockLevel)
+            .OrderBy(p => p.QuantityInStock)
+            .ToListAsync();
+
+    public async Task<IReadOnlyList<Product>> GetOutOfStockAsync() =>
+        await ProductQuery()
+            .Where(p => p.QuantityInStock == 0)
+            .OrderBy(p => p.Name)
+            .ToListAsync();
 }

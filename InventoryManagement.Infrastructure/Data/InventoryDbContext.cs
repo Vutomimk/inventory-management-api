@@ -40,6 +40,9 @@ public class InventoryDbContext(DbContextOptions<InventoryDbContext> options)
             entity.Property(p => p.UnitPrice)
                 .HasPrecision(18, 2);
 
+            entity.Property(p => p.MinimumStockLevel)
+                .HasDefaultValue(5);
+
             entity.HasOne(p => p.Category)
                 .WithMany(c => c.Products)
                 .HasForeignKey(p => p.CategoryId)

@@ -18,7 +18,9 @@ public class CreateProductDto
     [Range(0.01, 999999999)]
     public decimal UnitPrice { get; set; }
 
-    public int? CategoryId { get; set; }
+    [Range(0, int.MaxValue)]
+    public int MinimumStockLevel { get; set; } = 5;
 
+    public int? CategoryId { get; set; }
     public int? SupplierId { get; set; }
 }

@@ -19,18 +19,23 @@ public class ProductsController(IProductService productService) : ControllerBase
     {
         if (minPrice.HasValue && maxPrice.HasValue &&
             minPrice.Value > maxPrice.Value)
-        {
-            return BadRequest(new
-            {
+            return BadRequest(new {
                 message = "Minimum price cannot exceed maximum price."
             });
-        }
 
         var products = await productService.GetAllAsync(
             search, minPrice, maxPrice, inStockOnly, page, pageSize);
 
         return Ok(products);
     }
+
+    [HttpGet("low-stock")]
+    public async Task<ActionResult<IReadOnlyList<ProductResponseDto>>> GetLowStock()
+        => Ok(await productService.GetLowStockAsync());
+
+    [HttpGet("out-of-stock")]
+    public async Task<ActionResult<IReadOnlyList<ProductResponseDto>>> GetOutOfStock()
+        => Ok(await productService.GetOutOfStockAsync());
 
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
@@ -50,11 +55,8 @@ public class ProductsController(IProductService productService) : ControllerBase
         try
         {
             var product = await productService.CreateAsync(dto);
-
-            return CreatedAtAction(
-                nameof(GetProduct),
-                new { id = product.Id },
-                product);
+            return CreatedAtAction(nameof(GetProduct),
+                new { id = product.Id }, product);
         }
         catch (ArgumentException ex)
         {
@@ -67,9 +69,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> UpdateProduct(
-        int id,
-        UpdateProductDto dto)
+    public async Task<IActionResult> UpdateProduct(int id, UpdateProductDto dto)
     {
         try
         {

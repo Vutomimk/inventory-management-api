@@ -10,12 +10,8 @@ public class ProductService(
     ISupplierRepository supplierRepository) : IProductService
 {
     public async Task<PagedResult<ProductResponseDto>> GetAllAsync(
-        string? search,
-        decimal? minPrice,
-        decimal? maxPrice,
-        bool? inStockOnly,
-        int page,
-        int pageSize)
+        string? search, decimal? minPrice, decimal? maxPrice,
+        bool? inStockOnly, int page, int pageSize)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -55,6 +51,7 @@ public class ProductService(
             SKU = sku,
             Description = dto.Description?.Trim(),
             UnitPrice = dto.UnitPrice,
+            MinimumStockLevel = dto.MinimumStockLevel,
             CategoryId = category?.Id,
             Category = category,
             SupplierId = supplier?.Id,
@@ -63,16 +60,13 @@ public class ProductService(
         };
 
         await repository.AddAsync(product);
-
         return Map(product);
     }
 
     public async Task<bool> UpdateAsync(int id, UpdateProductDto dto)
     {
         var product = await repository.GetByIdAsync(id);
-
-        if (product is null)
-            return false;
+        if (product is null) return false;
 
         var sku = dto.SKU.Trim();
 
@@ -87,33 +81,34 @@ public class ProductService(
         product.SKU = sku;
         product.Description = dto.Description?.Trim();
         product.UnitPrice = dto.UnitPrice;
-
+        product.MinimumStockLevel = dto.MinimumStockLevel;
         product.CategoryId = category?.Id;
         product.Category = category;
-
         product.SupplierId = supplier?.Id;
         product.Supplier = supplier;
 
         await repository.SaveChangesAsync();
-
         return true;
     }
 
     public async Task<bool> DeleteAsync(int id)
     {
         var product = await repository.GetByIdAsync(id);
-
-        if (product is null)
-            return false;
+        if (product is null) return false;
 
         await repository.DeleteAsync(product);
         return true;
     }
 
+    public async Task<IReadOnlyList<ProductResponseDto>> GetLowStockAsync() =>
+        (await repository.GetLowStockAsync()).Select(Map).ToList();
+
+    public async Task<IReadOnlyList<ProductResponseDto>> GetOutOfStockAsync() =>
+        (await repository.GetOutOfStockAsync()).Select(Map).ToList();
+
     private async Task<Category?> GetActiveCategoryAsync(int? id)
     {
-        if (!id.HasValue)
-            return null;
+        if (!id.HasValue) return null;
 
         var category = await categoryRepository.GetByIdAsync(id.Value);
 
@@ -126,8 +121,7 @@ public class ProductService(
 
     private async Task<Supplier?> GetActiveSupplierAsync(int? id)
     {
-        if (!id.HasValue)
-            return null;
+        if (!id.HasValue) return null;
 
         var supplier = await supplierRepository.GetByIdAsync(id.Value);
 
@@ -146,6 +140,7 @@ public class ProductService(
         Description = product.Description,
         UnitPrice = product.UnitPrice,
         QuantityInStock = product.QuantityInStock,
+        MinimumStockLevel = product.MinimumStockLevel,
         CategoryId = product.CategoryId,
         CategoryName = product.Category?.Name,
         SupplierId = product.SupplierId,

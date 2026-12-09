@@ -25,7 +25,7 @@ public class StockMovementsController(IStockMovementService service)
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(CreateStockMovementDto dto)
+    public async Task<IActionResult> Create([FromBody] CreateStockMovementDto dto)
     {
         try
         {
