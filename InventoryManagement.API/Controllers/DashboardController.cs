@@ -1,0 +1,39 @@
+using InventoryManagement.Application.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace InventoryManagement.API.Controllers;
+
+[ApiController]
+[Route("api/dashboard")]
+public class DashboardController(IDashboardService service)
+    : ControllerBase
+{
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetSummary()
+    {
+        return Ok(await service.GetSummaryAsync());
+    }
+
+    [HttpGet("categories")]
+    public async Task<IActionResult> GetCategories()
+    {
+        return Ok(await service.GetCategoryReportAsync());
+    }
+
+    [HttpGet("stock-movements")]
+    public async Task<IActionResult> GetStockMovements(
+        [FromQuery] DateTime? fromUtc,
+        [FromQuery] DateTime? toUtc,
+        [FromQuery] int take = 10)
+    {
+        try
+        {
+            return Ok(await service.GetStockMovementReportAsync(
+                fromUtc, toUtc, take));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+}
