@@ -1,4 +1,4 @@
-using InventoryManagement.Application.DTOs.Categories;
+﻿using InventoryManagement.Application.DTOs.Categories;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Domain.Entities;
 
@@ -11,40 +11,60 @@ public class CategoryService(ICategoryRepository repository)
     {
         var categories = await repository.GetAllAsync();
 
-        return categories.Select(c => new CategoryResponseDto
-        {
-            Id = c.Id,
-            Name = c.Name,
-            Description = c.Description,
-            IsActive = c.IsActive,
-            ProductCount = c.Products.Count
-        }).ToList();
+        return categories.Select(MapToResponse).ToList();
+    }
+
+    public async Task<CategoryResponseDto?> GetByIdAsync(int id)
+    {
+        var category = await repository.GetByIdAsync(id);
+
+        return category is null ? null : MapToResponse(category);
     }
 
     public async Task<CategoryResponseDto> CreateAsync(CreateCategoryDto dto)
     {
-        var name = dto.Name.Trim();
+        var name = NormalizeName(dto.Name);
 
         if (await repository.NameExistsAsync(name))
+        {
             throw new InvalidOperationException(
                 "A category with this name already exists.");
+        }
 
         var category = new Category
         {
             Name = name,
-            Description = dto.Description?.Trim()
+            Description = NormalizeDescription(dto.Description)
         };
 
         await repository.AddAsync(category);
 
-        return new CategoryResponseDto
+        return MapToResponse(category);
+    }
+
+    public async Task<CategoryResponseDto?> UpdateAsync(
+        int id,
+        UpdateCategoryDto dto)
+    {
+        var category = await repository.GetByIdAsync(id);
+
+        if (category is null)
+            return null;
+
+        var name = NormalizeName(dto.Name);
+
+        if (await repository.NameExistsAsync(name, id))
         {
-            Id = category.Id,
-            Name = category.Name,
-            Description = category.Description,
-            IsActive = category.IsActive,
-            ProductCount = 0
-        };
+            throw new InvalidOperationException(
+                "A category with this name already exists.");
+        }
+
+        category.Name = name;
+        category.Description = NormalizeDescription(dto.Description);
+
+        await repository.SaveChangesAsync();
+
+        return MapToResponse(category);
     }
 
     public async Task<bool> DeactivateAsync(int id)
@@ -54,9 +74,57 @@ public class CategoryService(ICategoryRepository repository)
         if (category is null)
             return false;
 
+        if (!category.IsActive)
+            return true;
+
         category.IsActive = false;
+
         await repository.SaveChangesAsync();
 
         return true;
+    }
+
+    private static string NormalizeName(string? name)
+    {
+        var normalized = name?.Trim();
+
+        if (string.IsNullOrWhiteSpace(normalized))
+            throw new ArgumentException("Category name is required.");
+
+        if (normalized.Length > 100)
+            throw new ArgumentException(
+                "Category name cannot exceed 100 characters.");
+
+        if (normalized.Length < 2)
+            throw new ArgumentException(
+                "Category name must contain at least 2 characters.");
+
+        return normalized;
+    }
+
+    private static string? NormalizeDescription(string? description)
+    {
+        var normalized = description?.Trim();
+
+        if (string.IsNullOrWhiteSpace(normalized))
+            return null;
+
+        if (normalized.Length > 500)
+            throw new ArgumentException(
+                "Category description cannot exceed 500 characters.");
+
+        return normalized;
+    }
+
+    private static CategoryResponseDto MapToResponse(Category category)
+    {
+        return new CategoryResponseDto
+        {
+            Id = category.Id,
+            Name = category.Name,
+            Description = category.Description,
+            IsActive = category.IsActive,
+            ProductCount = category.Products.Count
+        };
     }
 }

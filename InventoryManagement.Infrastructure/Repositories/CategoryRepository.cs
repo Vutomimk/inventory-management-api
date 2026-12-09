@@ -1,4 +1,4 @@
-using InventoryManagement.Application.Interfaces;
+﻿using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Domain.Entities;
 using InventoryManagement.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -18,12 +18,19 @@ public class CategoryRepository(InventoryDbContext context)
 
     public Task<Category?> GetByIdAsync(int id)
     {
-        return context.Categories.FirstOrDefaultAsync(c => c.Id == id);
+        return context.Categories
+            .Include(c => c.Products)
+            .FirstOrDefaultAsync(c => c.Id == id);
     }
 
-    public Task<bool> NameExistsAsync(string name)
+    public Task<bool> NameExistsAsync(
+        string name,
+        int? excludeCategoryId = null)
     {
-        return context.Categories.AnyAsync(c => c.Name == name);
+        return context.Categories.AnyAsync(c =>
+            c.Name == name &&
+            (!excludeCategoryId.HasValue ||
+             c.Id != excludeCategoryId.Value));
     }
 
     public async Task AddAsync(Category category)

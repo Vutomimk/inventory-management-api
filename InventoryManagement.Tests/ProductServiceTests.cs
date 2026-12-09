@@ -360,8 +360,13 @@ public class ProductServiceTests
         public Task<Category?> GetByIdAsync(int id) =>
             Task.FromResult(_items.FirstOrDefault(c => c.Id == id));
 
-        public Task<bool> NameExistsAsync(string name) =>
-            Task.FromResult(_items.Any(c => c.Name == name));
+        public Task<bool> NameExistsAsync(
+            string name,
+            int? excludeCategoryId = null) =>
+            Task.FromResult(_items.Any(c =>
+                string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase) &&
+                (!excludeCategoryId.HasValue ||
+                 c.Id != excludeCategoryId.Value)));
 
         public Task AddAsync(Category category)
         {
@@ -393,6 +398,7 @@ public class ProductServiceTests
         public Task SaveChangesAsync() => Task.CompletedTask;
     }
 }
+
 
 
 

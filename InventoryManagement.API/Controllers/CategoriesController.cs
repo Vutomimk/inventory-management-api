@@ -1,6 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using InventoryManagement.Application.DTOs.Categories;
+﻿using InventoryManagement.Application.DTOs.Categories;
 using InventoryManagement.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryManagement.API.Controllers;
@@ -16,6 +16,17 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         return Ok(await service.GetAllAsync());
     }
 
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var category = await service.GetByIdAsync(id);
+
+        if (category is null)
+            return NotFound(new { message = "Category not found." });
+
+        return Ok(category);
+    }
+
     [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
     public async Task<IActionResult> Create(CreateCategoryDto dto)
@@ -23,11 +34,44 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         try
         {
             var category = await service.CreateAsync(dto);
-            return StatusCode(201, category);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = category.Id },
+                category);
         }
         catch (InvalidOperationException ex)
         {
             return Conflict(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [Authorize(Roles = "Admin,Manager")]
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(
+        int id,
+        UpdateCategoryDto dto)
+    {
+        try
+        {
+            var category = await service.UpdateAsync(id, dto);
+
+            if (category is null)
+                return NotFound(new { message = "Category not found." });
+
+            return Ok(category);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 
@@ -40,6 +84,9 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         if (!success)
             return NotFound(new { message = "Category not found." });
 
-        return Ok(new { message = "Category deactivated successfully." });
+        return Ok(new
+        {
+            message = "Category deactivated successfully."
+        });
     }
 }
