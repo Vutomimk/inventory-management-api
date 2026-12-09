@@ -1,4 +1,3 @@
-
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Domain.Entities;
 using InventoryManagement.Infrastructure.Data;
@@ -16,7 +15,11 @@ public class ProductRepository(InventoryDbContext context) : IProductRepository
         int page,
         int pageSize)
     {
-        var query = context.Products.AsNoTracking().AsQueryable();
+        var query = context.Products
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .Include(p => p.Supplier)
+            .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -54,10 +57,15 @@ public class ProductRepository(InventoryDbContext context) : IProductRepository
 
     public Task<Product?> GetByIdAsync(int id)
     {
-        return context.Products.FirstOrDefaultAsync(p => p.Id == id);
+        return context.Products
+            .Include(p => p.Category)
+            .Include(p => p.Supplier)
+            .FirstOrDefaultAsync(p => p.Id == id);
     }
 
-    public Task<bool> SkuExistsAsync(string sku, int? excludeProductId = null)
+    public Task<bool> SkuExistsAsync(
+        string sku,
+        int? excludeProductId = null)
     {
         var query = context.Products.Where(p => p.SKU == sku);
 

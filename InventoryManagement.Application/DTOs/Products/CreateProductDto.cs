@@ -1,4 +1,3 @@
-
 using System.ComponentModel.DataAnnotations;
 
 namespace InventoryManagement.Application.DTOs.Products;
@@ -19,6 +18,7 @@ public class CreateProductDto
     [Range(0.01, 999999999)]
     public decimal UnitPrice { get; set; }
 
-    [Range(0, int.MaxValue)]
-    public int QuantityInStock { get; set; }
+    public int? CategoryId { get; set; }
+
+    public int? SupplierId { get; set; }
 }

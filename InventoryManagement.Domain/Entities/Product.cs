@@ -15,4 +15,14 @@ public class Product
     public int QuantityInStock { get; set; }
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+
+public int? CategoryId { get; set; }
+
+public Category? Category { get; set; }
+
+public int? SupplierId { get; set; }
+
+public Supplier? Supplier { get; set; }
+
 }

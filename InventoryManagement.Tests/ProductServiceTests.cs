@@ -1,4 +1,3 @@
-
 using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Application.Services;
@@ -9,10 +8,14 @@ namespace InventoryManagement.Tests;
 public class ProductServiceTests
 {
     private readonly FakeProductRepository _repository = new();
-    private ProductService CreateService() => new(_repository);
+    private readonly FakeCategoryRepository _categories = new();
+    private readonly FakeSupplierRepository _suppliers = new();
+
+    private ProductService CreateService() =>
+        new(_repository, _categories, _suppliers);
 
     [Fact]
-    public async Task CreateAsync_ShouldCreateProduct()
+    public async Task CreateAsync_ShouldCreateProductWithZeroStock()
     {
         var service = CreateService();
 
@@ -21,15 +24,14 @@ public class ProductServiceTests
             Name = "  Dell Laptop  ",
             SKU = " DELL-001 ",
             Description = "Business laptop",
-            UnitPrice = 14500,
-            QuantityInStock = 20
+            UnitPrice = 14500
         });
 
         Assert.Equal(1, result.Id);
         Assert.Equal("Dell Laptop", result.Name);
         Assert.Equal("DELL-001", result.SKU);
         Assert.Equal(14500, result.UnitPrice);
-        Assert.Equal(20, result.QuantityInStock);
+        Assert.Equal(0, result.QuantityInStock);
     }
 
     [Fact]
@@ -41,14 +43,69 @@ public class ProductServiceTests
         {
             Name = "Dell Laptop",
             SKU = "DELL-001",
-            UnitPrice = 14500,
-            QuantityInStock = 20
+            UnitPrice = 14500
         };
 
         await service.CreateAsync(dto);
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.CreateAsync(dto));
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldAssignCategoryAndSupplier()
+    {
+        _categories.Add(new Category
+        {
+            Id = 1,
+            Name = "Laptops",
+            IsActive = true
+        });
+
+        _suppliers.Add(new Supplier
+        {
+            Id = 1,
+            CompanyName = "Dell South Africa",
+            IsActive = true
+        });
+
+        var service = CreateService();
+
+        var result = await service.CreateAsync(new CreateProductDto
+        {
+            Name = "Dell Latitude",
+            SKU = "DELL-002",
+            UnitPrice = 15000,
+            CategoryId = 1,
+            SupplierId = 1
+        });
+
+        Assert.Equal(1, result.CategoryId);
+        Assert.Equal("Laptops", result.CategoryName);
+        Assert.Equal(1, result.SupplierId);
+        Assert.Equal("Dell South Africa", result.SupplierName);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldRejectInactiveCategory()
+    {
+        _categories.Add(new Category
+        {
+            Id = 2,
+            Name = "Inactive Category",
+            IsActive = false
+        });
+
+        var service = CreateService();
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => service.CreateAsync(new CreateProductDto
+            {
+                Name = "Test Product",
+                SKU = "TEST-001",
+                UnitPrice = 100,
+                CategoryId = 2
+            }));
     }
 
     [Fact]
@@ -62,7 +119,7 @@ public class ProductServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_ShouldUpdateExistingProduct()
+    public async Task UpdateAsync_ShouldUpdateProductWithoutChangingStock()
     {
         var service = CreateService();
 
@@ -70,16 +127,17 @@ public class ProductServiceTests
         {
             Name = "Dell Laptop",
             SKU = "DELL-001",
-            UnitPrice = 14500,
-            QuantityInStock = 20
+            UnitPrice = 14500
         });
+
+        // Simulate stock received through the Stock Movements feature.
+        _repository.SetStock(created.Id, 25);
 
         var updated = await service.UpdateAsync(created.Id, new UpdateProductDto
         {
             Name = "Dell Latitude 5550",
             SKU = "DELL-001",
-            UnitPrice = 13999.99m,
-            QuantityInStock = 25
+            UnitPrice = 13999.99m
         });
 
         var result = await service.GetByIdAsync(created.Id);
@@ -99,8 +157,7 @@ public class ProductServiceTests
         {
             Name = "HP Laptop",
             SKU = "HP-001",
-            UnitPrice = 12000,
-            QuantityInStock = 10
+            UnitPrice = 12000
         });
 
         var deleted = await service.DeleteAsync(created.Id);
@@ -114,6 +171,12 @@ public class ProductServiceTests
     {
         private readonly List<Product> _products = [];
         private int _nextId = 1;
+
+        public void SetStock(int productId, int quantity)
+        {
+            var product = _products.First(p => p.Id == productId);
+            product.QuantityInStock = quantity;
+        }
 
         public Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(
             string? search,
@@ -153,20 +216,14 @@ public class ProductServiceTests
             return Task.FromResult<(IReadOnlyList<Product>, int)>((items, total));
         }
 
-        public Task<Product?> GetByIdAsync(int id)
-        {
-            return Task.FromResult(
-                _products.FirstOrDefault(p => p.Id == id));
-        }
+        public Task<Product?> GetByIdAsync(int id) =>
+            Task.FromResult(_products.FirstOrDefault(p => p.Id == id));
 
         public Task<bool> SkuExistsAsync(
             string sku,
-            int? excludeProductId = null)
-        {
-            return Task.FromResult(_products.Any(p =>
-                p.SKU == sku &&
-                p.Id != excludeProductId));
-        }
+            int? excludeProductId = null) =>
+            Task.FromResult(_products.Any(p =>
+                p.SKU == sku && p.Id != excludeProductId));
 
         public Task AddAsync(Product product)
         {
@@ -175,15 +232,57 @@ public class ProductServiceTests
             return Task.CompletedTask;
         }
 
-        public Task SaveChangesAsync()
-        {
-            return Task.CompletedTask;
-        }
+        public Task SaveChangesAsync() => Task.CompletedTask;
 
         public Task DeleteAsync(Product product)
         {
             _products.Remove(product);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class FakeCategoryRepository : ICategoryRepository
+    {
+        private readonly List<Category> _items = [];
+
+        public void Add(Category category) => _items.Add(category);
+
+        public Task<IReadOnlyList<Category>> GetAllAsync() =>
+            Task.FromResult<IReadOnlyList<Category>>(_items);
+
+        public Task<Category?> GetByIdAsync(int id) =>
+            Task.FromResult(_items.FirstOrDefault(c => c.Id == id));
+
+        public Task<bool> NameExistsAsync(string name) =>
+            Task.FromResult(_items.Any(c => c.Name == name));
+
+        public Task AddAsync(Category category)
+        {
+            _items.Add(category);
+            return Task.CompletedTask;
+        }
+
+        public Task SaveChangesAsync() => Task.CompletedTask;
+    }
+
+    private sealed class FakeSupplierRepository : ISupplierRepository
+    {
+        private readonly List<Supplier> _items = [];
+
+        public void Add(Supplier supplier) => _items.Add(supplier);
+
+        public Task<IReadOnlyList<Supplier>> GetAllAsync() =>
+            Task.FromResult<IReadOnlyList<Supplier>>(_items);
+
+        public Task<Supplier?> GetByIdAsync(int id) =>
+            Task.FromResult(_items.FirstOrDefault(s => s.Id == id));
+
+        public Task AddAsync(Supplier supplier)
+        {
+            _items.Add(supplier);
+            return Task.CompletedTask;
+        }
+
+        public Task SaveChangesAsync() => Task.CompletedTask;
     }
 }

@@ -1,11 +1,13 @@
-
 using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Domain.Entities;
 
 namespace InventoryManagement.Application.Services;
 
-public class ProductService(IProductRepository repository) : IProductService
+public class ProductService(
+    IProductRepository repository,
+    ICategoryRepository categoryRepository,
+    ISupplierRepository supplierRepository) : IProductService
 {
     public async Task<PagedResult<ProductResponseDto>> GetAllAsync(
         string? search,
@@ -44,13 +46,19 @@ public class ProductService(IProductRepository repository) : IProductService
             throw new InvalidOperationException(
                 "A product with this SKU already exists.");
 
+        var category = await GetActiveCategoryAsync(dto.CategoryId);
+        var supplier = await GetActiveSupplierAsync(dto.SupplierId);
+
         var product = new Product
         {
             Name = dto.Name.Trim(),
             SKU = sku,
             Description = dto.Description?.Trim(),
             UnitPrice = dto.UnitPrice,
-            QuantityInStock = dto.QuantityInStock,
+            CategoryId = category?.Id,
+            Category = category,
+            SupplierId = supplier?.Id,
+            Supplier = supplier,
             CreatedAtUtc = DateTime.UtcNow
         };
 
@@ -72,11 +80,19 @@ public class ProductService(IProductRepository repository) : IProductService
             throw new InvalidOperationException(
                 "A product with this SKU already exists.");
 
+        var category = await GetActiveCategoryAsync(dto.CategoryId);
+        var supplier = await GetActiveSupplierAsync(dto.SupplierId);
+
         product.Name = dto.Name.Trim();
         product.SKU = sku;
         product.Description = dto.Description?.Trim();
         product.UnitPrice = dto.UnitPrice;
-        product.QuantityInStock = dto.QuantityInStock;
+
+        product.CategoryId = category?.Id;
+        product.Category = category;
+
+        product.SupplierId = supplier?.Id;
+        product.Supplier = supplier;
 
         await repository.SaveChangesAsync();
 
@@ -91,8 +107,35 @@ public class ProductService(IProductRepository repository) : IProductService
             return false;
 
         await repository.DeleteAsync(product);
-
         return true;
+    }
+
+    private async Task<Category?> GetActiveCategoryAsync(int? id)
+    {
+        if (!id.HasValue)
+            return null;
+
+        var category = await categoryRepository.GetByIdAsync(id.Value);
+
+        if (category is null || !category.IsActive)
+            throw new ArgumentException(
+                "The selected category does not exist or is inactive.");
+
+        return category;
+    }
+
+    private async Task<Supplier?> GetActiveSupplierAsync(int? id)
+    {
+        if (!id.HasValue)
+            return null;
+
+        var supplier = await supplierRepository.GetByIdAsync(id.Value);
+
+        if (supplier is null || !supplier.IsActive)
+            throw new ArgumentException(
+                "The selected supplier does not exist or is inactive.");
+
+        return supplier;
     }
 
     private static ProductResponseDto Map(Product product) => new()
@@ -103,6 +146,10 @@ public class ProductService(IProductRepository repository) : IProductService
         Description = product.Description,
         UnitPrice = product.UnitPrice,
         QuantityInStock = product.QuantityInStock,
+        CategoryId = product.CategoryId,
+        CategoryName = product.Category?.Name,
+        SupplierId = product.SupplierId,
+        SupplierName = product.Supplier?.CompanyName,
         CreatedAtUtc = product.CreatedAtUtc
     };
 }

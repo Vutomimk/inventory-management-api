@@ -1,4 +1,3 @@
-
 using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -57,6 +56,10 @@ public class ProductsController(IProductService productService) : ControllerBase
                 new { id = product.Id },
                 product);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
             return Conflict(new { message = ex.Message });
@@ -76,6 +79,10 @@ public class ProductsController(IProductService productService) : ControllerBase
                 return NotFound(new { message = "Product not found." });
 
             return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
         catch (InvalidOperationException ex)
         {
