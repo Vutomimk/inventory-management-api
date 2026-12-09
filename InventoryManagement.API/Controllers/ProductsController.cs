@@ -1,9 +1,11 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryManagement.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class ProductsController(IProductService productService) : ControllerBase
@@ -48,6 +50,7 @@ public class ProductsController(IProductService productService) : ControllerBase
         return Ok(product);
     }
 
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
     public async Task<ActionResult<ProductResponseDto>> CreateProduct(
         CreateProductDto dto)
@@ -68,6 +71,7 @@ public class ProductsController(IProductService productService) : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateProduct(int id, UpdateProductDto dto)
     {
@@ -90,6 +94,7 @@ public class ProductsController(IProductService productService) : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteProduct(int id)
     {

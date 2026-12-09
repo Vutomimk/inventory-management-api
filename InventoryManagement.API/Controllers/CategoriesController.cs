@@ -1,9 +1,11 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using InventoryManagement.Application.DTOs.Categories;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryManagement.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/categories")]
 public class CategoriesController(ICategoryService service) : ControllerBase
@@ -14,6 +16,7 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         return Ok(await service.GetAllAsync());
     }
 
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
     public async Task<IActionResult> Create(CreateCategoryDto dto)
     {
@@ -28,6 +31,7 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPatch("{id:int}/deactivate")]
     public async Task<IActionResult> Deactivate(int id)
     {

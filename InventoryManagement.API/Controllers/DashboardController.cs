@@ -1,8 +1,10 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryManagement.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/dashboard")]
 public class DashboardController(IDashboardService service)

@@ -1,9 +1,11 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using InventoryManagement.Application.DTOs.Suppliers;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryManagement.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/suppliers")]
 public class SuppliersController(ISupplierService service) : ControllerBase
@@ -14,6 +16,7 @@ public class SuppliersController(ISupplierService service) : ControllerBase
         return Ok(await service.GetAllAsync());
     }
 
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
     public async Task<IActionResult> Create(CreateSupplierDto dto)
     {
@@ -21,6 +24,7 @@ public class SuppliersController(ISupplierService service) : ControllerBase
         return StatusCode(201, supplier);
     }
 
+    [Authorize(Roles = "Admin,Manager")]
     [HttpPatch("{id:int}/deactivate")]
     public async Task<IActionResult> Deactivate(int id)
     {

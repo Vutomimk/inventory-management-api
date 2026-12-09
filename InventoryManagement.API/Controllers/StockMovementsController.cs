@@ -1,9 +1,11 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using InventoryManagement.Application.DTOs.StockMovements;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InventoryManagement.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/stockmovements")]
 public class StockMovementsController(IStockMovementService service)
@@ -24,6 +26,7 @@ public class StockMovementsController(IStockMovementService service)
         return Ok(await service.GetByProductAsync(productId));
     }
 
+    [Authorize(Roles = "Admin,Manager,Staff")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateStockMovementDto dto)
     {
