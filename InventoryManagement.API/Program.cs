@@ -1,4 +1,4 @@
-using InventoryManagement.API.Services;
+﻿using InventoryManagement.API.Services;
 using System.Text;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Application.Services;
@@ -17,8 +17,10 @@ builder.Services.AddOpenApi();
 
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException(
-        "Database connection string 'DefaultConnection' was not found.");
+    ?? (builder.Environment.IsEnvironment("Testing")
+        ? "Data Source=unused-test-database.db"
+        : throw new InvalidOperationException(
+            "Database connection string 'DefaultConnection' was not found."));
 
 builder.Services.AddDbContext<InventoryDbContext>(options =>
     options.UseSqlServer(
@@ -105,6 +107,13 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 
 var app = builder.Build();
 
+if (app.Environment.IsEnvironment("Testing"))
+{
+    using var testScope = app.Services.CreateScope();
+    var testDb = testScope.ServiceProvider.GetRequiredService<InventoryDbContext>();
+    await testDb.Database.EnsureCreatedAsync();
+}
+
 await RoleSeeder.SeedAsync(app.Services);
 
 if (app.Environment.IsDevelopment())
@@ -122,4 +131,6 @@ app.MapControllers();
 app.Run();
 
 public partial class Program;
+
+
 
