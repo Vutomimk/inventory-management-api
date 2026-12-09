@@ -1,7 +1,9 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
+using System.Text;
 
 namespace InventoryManagement.API.Controllers;
 
@@ -63,6 +65,78 @@ public class ProductsController(IProductService productService) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<ProductResponseDto>>> GetOutOfStock()
         => Ok(await productService.GetOutOfStockAsync());
 
+    [HttpGet("export/csv")]
+    public async Task<IActionResult> ExportCsv(
+        [FromQuery] string? search,
+        [FromQuery] decimal? minPrice,
+        [FromQuery] decimal? maxPrice,
+        [FromQuery] bool? inStockOnly,
+        [FromQuery] int? categoryId,
+        [FromQuery] string sortBy = "name",
+        [FromQuery] bool sortDescending = false)
+    {
+        if (minPrice < 0 || maxPrice < 0 ||
+            (minPrice.HasValue && maxPrice.HasValue &&
+             minPrice.Value > maxPrice.Value) ||
+            (categoryId.HasValue && categoryId.Value <= 0) ||
+            !AllowedSortFields.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest(new { message = "Invalid export filters." });
+        }
+
+        var products = new List<ProductResponseDto>();
+        var page = 1;
+        const int pageSize = 100;
+
+        while (true)
+        {
+            var result = await productService.GetAllAsync(
+                search, minPrice, maxPrice, inStockOnly,
+                categoryId, sortBy, sortDescending, page, pageSize);
+
+            products.AddRange(result.Items);
+
+            if (products.Count >= result.TotalCount || result.Items.Count == 0)
+                break;
+
+            page++;
+        }
+
+        var csv = new StringBuilder();
+        csv.AppendLine("ID,Name,SKU,Description,Unit Price,Quantity In Stock,Minimum Stock,Category,Supplier,Created At UTC");
+
+        foreach (var p in products)
+        {
+            csv.AppendLine(string.Join(",", new[]
+            {
+                p.Id.ToString(CultureInfo.InvariantCulture),
+                EscapeCsv(p.Name),
+                EscapeCsv(p.SKU),
+                EscapeCsv(p.Description ?? ""),
+                p.UnitPrice.ToString(CultureInfo.InvariantCulture),
+                p.QuantityInStock.ToString(CultureInfo.InvariantCulture),
+                p.MinimumStockLevel.ToString(CultureInfo.InvariantCulture),
+                EscapeCsv(p.CategoryName ?? ""),
+                EscapeCsv(p.SupplierName ?? ""),
+                EscapeCsv(p.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture))
+            }));
+        }
+
+        var bytes = Encoding.UTF8.GetPreamble()
+            .Concat(Encoding.UTF8.GetBytes(csv.ToString()))
+            .ToArray();
+
+        return File(bytes, "text/csv; charset=utf-8",
+            $"products-{DateTime.UtcNow:yyyyMMddHHmmss}.csv");
+    }
+
+    private static string EscapeCsv(string value)
+    {
+        if (value.Length > 0 && "=+-@".Contains(value[0]))
+            value = "'" + value;
+
+        return "\"" + value.Replace("\"", "\"\"") + "\"";
+    }
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
     {
@@ -130,3 +204,4 @@ public class ProductsController(IProductService productService) : ControllerBase
         return NoContent();
     }
 }
+
