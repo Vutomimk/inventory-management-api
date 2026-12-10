@@ -8,15 +8,20 @@ namespace InventoryManagement.API.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/categories")]
+[ProducesResponseType(401)]
+[ProducesResponseType(403)]
 public class CategoriesController(ICategoryService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(200)]
     public async Task<IActionResult> GetAll()
     {
         return Ok(await service.GetAllAsync());
     }
 
     [HttpGet("{id:int}")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> GetById(int id)
     {
         var category = await service.GetByIdAsync(id);
@@ -29,6 +34,9 @@ public class CategoriesController(ICategoryService service) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
+    [ProducesResponseType(201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(409)]
     public async Task<IActionResult> Create(CreateCategoryDto dto)
     {
         try
@@ -52,6 +60,10 @@ public class CategoriesController(ICategoryService service) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{id:int}")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(404)]
+    [ProducesResponseType(409)]
     public async Task<IActionResult> Update(
         int id,
         UpdateCategoryDto dto)
@@ -77,6 +89,8 @@ public class CategoriesController(ICategoryService service) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPatch("{id:int}/deactivate")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Deactivate(int id)
     {
         var success = await service.DeactivateAsync(id);
@@ -90,3 +104,5 @@ public class CategoriesController(ICategoryService service) : ControllerBase
         });
     }
 }
+
+

@@ -1,4 +1,4 @@
-using InventoryManagement.API.DTOs.Auth;
+﻿using InventoryManagement.API.DTOs.Auth;
 using InventoryManagement.API.Services;
 using InventoryManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -25,6 +25,10 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(409)]
+    [ProducesResponseType(500)]
     public async Task<IActionResult> Register(RegisterRequestDto request)
     {
         var email = request.Email.Trim().ToLowerInvariant();
@@ -75,6 +79,9 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
     public async Task<IActionResult> Login(LoginRequestDto request)
     {
         var email = request.Email.Trim().ToLowerInvariant();
@@ -120,3 +127,4 @@ public class AuthController : ControllerBase
         };
     }
 }
+

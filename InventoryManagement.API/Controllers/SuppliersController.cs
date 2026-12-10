@@ -8,9 +8,12 @@ namespace InventoryManagement.API.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/suppliers")]
+[ProducesResponseType(401)]
+[ProducesResponseType(403)]
 public class SuppliersController(ISupplierService service) : ControllerBase
 {
     [HttpGet]
+    [ProducesResponseType(200)]
     public async Task<IActionResult> GetAll()
     {
         return Ok(await service.GetAllAsync());
@@ -18,6 +21,8 @@ public class SuppliersController(ISupplierService service) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
+    [ProducesResponseType(201)]
+    [ProducesResponseType(400)]
     public async Task<IActionResult> Create(CreateSupplierDto dto)
     {
         var supplier = await service.CreateAsync(dto);
@@ -26,6 +31,8 @@ public class SuppliersController(ISupplierService service) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPatch("{id:int}/deactivate")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> Deactivate(int id)
     {
         var success = await service.DeactivateAsync(id);
@@ -36,3 +43,5 @@ public class SuppliersController(ISupplierService service) : ControllerBase
         return Ok(new { message = "Supplier deactivated successfully." });
     }
 }
+
+

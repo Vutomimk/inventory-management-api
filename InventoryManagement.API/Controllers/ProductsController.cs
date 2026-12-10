@@ -10,6 +10,8 @@ namespace InventoryManagement.API.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/[controller]")]
+[ProducesResponseType(401)]
+[ProducesResponseType(403)]
 public class ProductsController(IProductService productService) : ControllerBase
 {
     private static readonly string[] AllowedSortFields =
@@ -22,6 +24,8 @@ public class ProductsController(IProductService productService) : ControllerBase
     ];
 
     [HttpGet]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
     public async Task<ActionResult<PagedResult<ProductResponseDto>>> GetProducts(
         [FromQuery] string? search,
         [FromQuery] decimal? minPrice,
@@ -58,14 +62,18 @@ public class ProductsController(IProductService productService) : ControllerBase
     }
 
     [HttpGet("low-stock")]
+    [ProducesResponseType(200)]
     public async Task<ActionResult<IReadOnlyList<ProductResponseDto>>> GetLowStock()
         => Ok(await productService.GetLowStockAsync());
 
     [HttpGet("out-of-stock")]
+    [ProducesResponseType(200)]
     public async Task<ActionResult<IReadOnlyList<ProductResponseDto>>> GetOutOfStock()
         => Ok(await productService.GetOutOfStockAsync());
 
     [HttpGet("export/csv")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(400)]
     public async Task<IActionResult> ExportCsv(
         [FromQuery] string? search,
         [FromQuery] decimal? minPrice,
@@ -138,6 +146,8 @@ public class ProductsController(IProductService productService) : ControllerBase
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
     [HttpGet("{id:int}")]
+    [ProducesResponseType(200)]
+    [ProducesResponseType(404)]
     public async Task<ActionResult<ProductResponseDto>> GetProduct(int id)
     {
         var product = await productService.GetByIdAsync(id);
@@ -150,6 +160,9 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPost]
+    [ProducesResponseType(201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(409)]
     public async Task<ActionResult<ProductResponseDto>> CreateProduct(
         CreateProductDto dto)
     {
@@ -171,6 +184,10 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     [Authorize(Roles = "Admin,Manager")]
     [HttpPut("{id:int}")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(404)]
+    [ProducesResponseType(409)]
     public async Task<IActionResult> UpdateProduct(int id, UpdateProductDto dto)
     {
         try
@@ -194,6 +211,8 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(404)]
     public async Task<IActionResult> DeleteProduct(int id)
     {
         var deleted = await productService.DeleteAsync(id);
@@ -204,4 +223,9 @@ public class ProductsController(IProductService productService) : ControllerBase
         return NoContent();
     }
 }
+
+
+
+
+
 

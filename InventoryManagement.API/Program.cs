@@ -1,4 +1,4 @@
-﻿using InventoryManagement.API.Services;
+using InventoryManagement.API.Services;
 using System.Text;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Application.Services;
@@ -6,15 +6,58 @@ using InventoryManagement.Infrastructure.Data;
 using InventoryManagement.Infrastructure.Identity;
 using InventoryManagement.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, context, cancellationToken) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??=
+            new Dictionary<string, IOpenApiSecurityScheme>();
+
+        document.Components.SecuritySchemes["Bearer"] =
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Enter your JWT access token."
+            };
+
+        return Task.CompletedTask;
+    });
+
+    options.AddOperationTransformer((operation, context, cancellationToken) =>
+    {
+        var requiresAuthorization = context.Description
+            .ActionDescriptor.EndpointMetadata
+            .OfType<IAuthorizeData>()
+            .Any();
+
+        if (requiresAuthorization)
+        {
+            operation.Security ??= [];
+
+            operation.Security.Add(new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(
+                    "Bearer",
+                    context.Document)] = []
+            });
+        }
+
+        return Task.CompletedTask;
+    });
+});
 
 var connectionString = builder.Configuration
     .GetConnectionString("DefaultConnection")
@@ -120,6 +163,15 @@ await RoleSeeder.SeedAsync(app.Services);
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint(
+            "/openapi/v1.json",
+            "Inventory Management API v1");
+
+        options.RoutePrefix = "swagger";
+    });
 }
 
 app.UseExceptionHandler();
@@ -133,6 +185,8 @@ app.MapControllers();
 app.Run();
 
 public partial class Program;
+
+
 
 
 
