@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace InventoryManagement.Application.DTOs.Products;
 
@@ -21,6 +21,8 @@ public class CreateProductDto
     [Range(0, int.MaxValue)]
     public int MinimumStockLevel { get; set; } = 5;
 
+    [Range(1, int.MaxValue)]
     public int? CategoryId { get; set; }
+    [Range(1, int.MaxValue)]
     public int? SupplierId { get; set; }
 }

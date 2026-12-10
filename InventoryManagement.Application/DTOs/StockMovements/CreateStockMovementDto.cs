@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using InventoryManagement.Domain.Entities;
 
 namespace InventoryManagement.Application.DTOs.StockMovements;
@@ -8,6 +8,7 @@ public class CreateStockMovementDto
     [Range(1, int.MaxValue)]
     public int ProductId { get; set; }
 
+    [EnumDataType(typeof(StockMovementType))]
     public StockMovementType MovementType { get; set; }
 
     [Range(1, int.MaxValue)]

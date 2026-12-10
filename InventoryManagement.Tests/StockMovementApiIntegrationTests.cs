@@ -398,4 +398,21 @@ public class StockMovementApiIntegrationTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task UndefinedMovementType_ReturnsBadRequest()
+    {
+        using var client = await CreateStaffClientAsync();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/stockmovements",
+            new
+            {
+                productId = 1,
+                movementType = 999,
+                quantity = 5
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

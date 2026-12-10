@@ -1,4 +1,10 @@
-﻿using System.Globalization;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
+using InventoryManagement.Application.Interfaces;
+using InventoryManagement.Application.DTOs.Dashboard;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -348,4 +354,83 @@ public class DashboardApiIntegrationTests
         Assert.Contains("fromUtc", body, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("toUtc", body, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task UnexpectedException_ReturnsSafeProblemDetails()
+    {
+        using var factory = new ThrowingDashboardWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new
+            {
+                email = "integration.admin@example.com",
+                password = "TestAdmin#12345"
+            });
+
+        loginResponse.EnsureSuccessStatusCode();
+
+        using var loginDocument = JsonDocument.Parse(
+            await loginResponse.Content.ReadAsStringAsync());
+
+        var token = loginDocument.RootElement
+            .GetProperty("token").GetString();
+
+        Assert.False(string.IsNullOrWhiteSpace(token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/dashboard/summary");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.False(
+            body.Contains(
+                "Sensitive internal exception detail",
+                StringComparison.OrdinalIgnoreCase));
+    }}
+
+internal sealed class ThrowingDashboardWebApplicationFactory
+    : CustomWebApplicationFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IDashboardService>();
+            services.AddScoped<IDashboardService, ThrowingDashboardService>();
+        });
+    }
+}
+
+internal sealed class ThrowingDashboardService : IDashboardService
+{
+    private static InvalidOperationException CreateException()
+    {
+        return new InvalidOperationException(
+            "Sensitive internal exception detail");
+    }
+
+    public Task<DashboardSummaryDto> GetSummaryAsync()
+        => throw CreateException();
+
+    public Task<IReadOnlyList<CategoryInventoryReportDto>>
+        GetCategoryReportAsync()
+        => throw CreateException();
+
+    public Task<StockMovementReportDto> GetStockMovementReportAsync(
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int take)
+        => throw CreateException();
 }

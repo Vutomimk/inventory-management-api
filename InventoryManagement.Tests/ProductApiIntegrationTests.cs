@@ -76,7 +76,9 @@ public class ProductApiIntegrationTests : IClassFixture<CustomWebApplicationFact
         string name,
         string? sku = null,
         decimal price = 100,
-        int minimumStock = 5)
+        int minimumStock = 5,
+        int? categoryId = null,
+        int? supplierId = null)
     {
         return new
         {
@@ -84,7 +86,9 @@ public class ProductApiIntegrationTests : IClassFixture<CustomWebApplicationFact
             sku = sku ?? $"SKU-{Guid.NewGuid():N}",
             description = "Integration test product",
             unitPrice = price,
-            minimumStockLevel = minimumStock
+            minimumStockLevel = minimumStock,
+            categoryId,
+            supplierId
         };
     }
 
@@ -573,4 +577,37 @@ public class ProductApiIntegrationTests : IClassFixture<CustomWebApplicationFact
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task InvalidCategoryId_ReturnsBadRequest()
+    {
+        using var client = await CreateAdminClientAsync();
+
+        var request = ProductRequest(
+            "Invalid Category Product",
+            categoryId: 0);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/products",
+            request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task InvalidSupplierId_ReturnsBadRequest()
+    {
+        using var client = await CreateAdminClientAsync();
+
+        var request = ProductRequest(
+            "Invalid Supplier Product",
+            supplierId: -1);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/products",
+            request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }
+
