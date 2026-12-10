@@ -42,36 +42,13 @@ public class ProductApiIntegrationTests : IClassFixture<CustomWebApplicationFact
         return client;
     }
 
-    private async Task<HttpClient> CreateStaffClientAsync()
+    private Task<HttpClient> CreateStaffClientAsync()
     {
-        var client = _factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new
-            {
-                firstName = "Product",
-                lastName = "Tester",
-                email = $"product.staff.{Guid.NewGuid():N}@example.com",
-                password = "StaffTest#12345"
-            });
-
-        response.EnsureSuccessStatusCode();
-
-        using var document = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync());
-
-        var token = document.RootElement.GetProperty("token").GetString();
-
-        if (string.IsNullOrWhiteSpace(token))
-            throw new InvalidOperationException("Staff registration returned no token.");
-
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
-
-        return client;
+        return TestAuthHelper.CreateStaffClientAsync(
+            _factory,
+            "Product",
+            "Tester");
     }
-
     private static object ProductRequest(
         string name,
         string? sku = null,
@@ -610,4 +587,5 @@ public class ProductApiIntegrationTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }
+
 

@@ -1,6 +1,7 @@
 ﻿using InventoryManagement.API.DTOs.Auth;
 using InventoryManagement.API.Services;
 using InventoryManagement.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,6 +25,7 @@ public class AuthController : ControllerBase
         _tokenService = tokenService;
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("register")]
     [ProducesResponseType(200)]
     [ProducesResponseType(400)]
@@ -61,7 +63,6 @@ public class AuthController : ControllerBase
             });
         }
 
-        // Public registration always assigns Staff.
         var roleResult = await _userManager.AddToRoleAsync(user, "Staff");
 
         if (!roleResult.Succeeded)
@@ -75,9 +76,18 @@ public class AuthController : ControllerBase
         }
 
         var roles = await _userManager.GetRolesAsync(user);
-        return Ok(CreateAuthResponse(user, roles));
+
+        return Ok(new
+        {
+            userId = user.Id,
+            firstName = user.FirstName,
+            lastName = user.LastName,
+            email = user.Email,
+            roles
+        });
     }
 
+    [AllowAnonymous]
     [HttpPost("login")]
     [ProducesResponseType(200)]
     [ProducesResponseType(400)]
@@ -103,6 +113,7 @@ public class AuthController : ControllerBase
         }
 
         var roles = await _userManager.GetRolesAsync(user);
+
         return Ok(CreateAuthResponse(user, roles));
     }
 
@@ -127,4 +138,3 @@ public class AuthController : ControllerBase
         };
     }
 }
-

@@ -14,40 +14,13 @@ public class CategoryApiIntegrationTests : IClassFixture<CustomWebApplicationFac
         _factory = factory;
     }
 
-    private async Task<HttpClient> CreateStaffClientAsync()
+    private Task<HttpClient> CreateStaffClientAsync()
     {
-        var client = _factory.CreateClient();
-
-        var email = $"category.staff.{Guid.NewGuid():N}@example.com";
-
-        var registerResponse = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new
-            {
-                firstName = "Category",
-                lastName = "Tester",
-                email,
-                password = "StaffTest#12345"
-            });
-
-        registerResponse.EnsureSuccessStatusCode();
-
-        using var document = JsonDocument.Parse(
-            await registerResponse.Content.ReadAsStringAsync());
-
-        var token = document.RootElement
-            .GetProperty("token")
-            .GetString();
-
-        if (string.IsNullOrWhiteSpace(token))
-            throw new InvalidOperationException("Staff registration returned no token.");
-
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
-
-        return client;
+        return TestAuthHelper.CreateStaffClientAsync(
+            _factory,
+            "Category",
+            "Tester");
     }
-
     private async Task<HttpClient> CreateAdminClientAsync()
     {
         var client = _factory.CreateClient();
@@ -364,3 +337,4 @@ public class CategoryApiIntegrationTests : IClassFixture<CustomWebApplicationFac
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }
+

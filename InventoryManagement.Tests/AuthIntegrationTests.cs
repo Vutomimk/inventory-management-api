@@ -1,4 +1,4 @@
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -36,32 +36,42 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         };
     }
 
-    private async Task<HttpClient> CreateStaffClientAsync()
+
+    private async Task<HttpClient> CreateAdminClientAsync()
     {
         var client = _factory.CreateClient();
 
-        var email = $"staff.{Guid.NewGuid():N}@example.com";
-
         var response = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            RegistrationRequest(email));
+            "/api/auth/login",
+            new
+            {
+                email = "integration.admin@example.com",
+                password = "TestAdmin#12345"
+            });
 
         response.EnsureSuccessStatusCode();
 
         using var document = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync());
 
-        var token = document.RootElement.GetProperty("token").GetString();
+        var token = document.RootElement
+            .GetProperty("token").GetString();
 
         if (string.IsNullOrWhiteSpace(token))
-            throw new InvalidOperationException("Registration returned no token.");
+            throw new InvalidOperationException("Admin login returned no token.");
 
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", token);
 
         return client;
     }
-
+    private Task<HttpClient> CreateStaffClientAsync()
+    {
+        return TestAuthHelper.CreateStaffClientAsync(
+            _factory,
+            "Test",
+            "User");
+    }
     private static string CreateTestToken(
         string? issuer = null,
         string? audience = null,
@@ -114,9 +124,9 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
-    public async Task Registration_CreatesStaffAccountAndReturnsToken()
+    public async Task Registration_CreatesStaffAccountAndReturnsUserDetails()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var email = $"staff.{Guid.NewGuid():N}@example.com";
 
@@ -131,11 +141,9 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         var root = document.RootElement;
 
-        Assert.False(string.IsNullOrWhiteSpace(
-            root.GetProperty("token").GetString()));
-
-        Assert.True(
-            root.GetProperty("expiresAtUtc").GetDateTime() > DateTime.UtcNow);
+        Assert.True(root.GetProperty("userId").GetInt32() > 0);
+        Assert.Equal(email, root.GetProperty("email").GetString());
+        Assert.False(root.TryGetProperty("token", out _));
 
         var roles = root.GetProperty("roles")
             .EnumerateArray()
@@ -147,7 +155,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Registration_WithExistingEmail_ReturnsConflict()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var email = $"duplicate.{Guid.NewGuid():N}@example.com";
 
@@ -166,7 +174,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Registration_CannotAssignAdminRole()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var email = $"roletest.{Guid.NewGuid():N}@example.com";
 
@@ -199,7 +207,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Registration_WithInvalidEmail_ReturnsBadRequest()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/register",
@@ -211,7 +219,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Registration_WithShortPassword_ReturnsBadRequest()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/register",
@@ -229,7 +237,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Registration_WithMissingRequiredFields_ReturnsBadRequest()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/register",
@@ -245,7 +253,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task RegisteredUser_CanLogin()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var email = $"login.{Guid.NewGuid():N}@example.com";
 
@@ -254,6 +262,8 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             RegistrationRequest(email));
 
         registration.EnsureSuccessStatusCode();
+
+        client.DefaultRequestHeaders.Authorization = null;
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/login",
@@ -275,7 +285,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Login_WithIncorrectPassword_ReturnsUnauthorized()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var email = $"wrongpass.{Guid.NewGuid():N}@example.com";
 
@@ -284,6 +294,8 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             RegistrationRequest(email));
 
         registration.EnsureSuccessStatusCode();
+
+        client.DefaultRequestHeaders.Authorization = null;
 
         var response = await client.PostAsJsonAsync(
             "/api/auth/login",
@@ -299,7 +311,7 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task Login_AfterFiveFailedAttempts_IsLockedOut()
     {
-        using var client = _factory.CreateClient();
+        using var client = await CreateAdminClientAsync();
 
         var email = $"lockout.{Guid.NewGuid():N}@example.com";
 
@@ -308,6 +320,8 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
             RegistrationRequest(email));
 
         registration.EnsureSuccessStatusCode();
+
+        client.DefaultRequestHeaders.Authorization = null;
 
         for (var attempt = 1; attempt <= 5; attempt++)
         {
@@ -426,3 +440,6 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
+
+
+

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -44,36 +44,13 @@ public class StockMovementApiIntegrationTests
         return client;
     }
 
-    private async Task<HttpClient> CreateStaffClientAsync()
+    private Task<HttpClient> CreateStaffClientAsync()
     {
-        var client = _factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new
-            {
-                firstName = "Stock",
-                lastName = "Tester",
-                email = $"stock.staff.{Guid.NewGuid():N}@example.com",
-                password = "StaffTest#12345"
-            });
-
-        response.EnsureSuccessStatusCode();
-
-        using var document = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync());
-
-        var token = document.RootElement.GetProperty("token").GetString();
-
-        if (string.IsNullOrWhiteSpace(token))
-            throw new InvalidOperationException("Staff registration returned no token.");
-
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", token);
-
-        return client;
+        return TestAuthHelper.CreateStaffClientAsync(
+            _factory,
+            "Stock",
+            "Tester");
     }
-
     private static async Task<int> CreateProductAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync(
@@ -495,3 +472,5 @@ public class StockMovementApiIntegrationTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }
+
+
