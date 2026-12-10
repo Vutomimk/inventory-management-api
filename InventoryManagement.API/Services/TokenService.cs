@@ -50,6 +50,12 @@ public class TokenService : ITokenService
         }
 
         var expiryMinutes = _configuration.GetValue<int?>("Jwt:ExpiryMinutes") ?? 60;
+
+        if (expiryMinutes is < 5 or > 120)
+        {
+            throw new InvalidOperationException(
+                "JWT expiry must be between 5 and 120 minutes.");
+        }
         expiresAtUtc = DateTime.UtcNow.AddMinutes(expiryMinutes);
 
         var token = new JwtSecurityToken(

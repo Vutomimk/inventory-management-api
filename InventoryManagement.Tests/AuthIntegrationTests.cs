@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -296,6 +296,46 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Login_AfterFiveFailedAttempts_IsLockedOut()
+    {
+        using var client = _factory.CreateClient();
+
+        var email = $"lockout.{Guid.NewGuid():N}@example.com";
+
+        var registration = await client.PostAsJsonAsync(
+            "/api/auth/register",
+            RegistrationRequest(email));
+
+        registration.EnsureSuccessStatusCode();
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            var failedLogin = await client.PostAsJsonAsync(
+                "/api/auth/login",
+                new
+                {
+                    email,
+                    password = "WrongPassword#123"
+                });
+
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                failedLogin.StatusCode);
+        }
+
+        var correctPasswordLogin = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            new
+            {
+                email,
+                password = "StaffTest#12345"
+            });
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            correctPasswordLogin.StatusCode);
+    }
     [Fact]
     public async Task Login_WithUnknownEmail_ReturnsUnauthorized()
     {
