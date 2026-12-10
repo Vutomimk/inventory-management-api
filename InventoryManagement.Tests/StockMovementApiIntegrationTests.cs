@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -362,7 +362,7 @@ public class StockMovementApiIntegrationTests
         using var document = await ReadJsonAsync(response);
 
         Assert.Contains(
-            document.RootElement.EnumerateArray(),
+            document.RootElement.GetProperty("items").EnumerateArray(),
             movement => movement.GetProperty("productId").GetInt32() == productId);
     }
 
@@ -384,8 +384,87 @@ public class StockMovementApiIntegrationTests
         using var document = await ReadJsonAsync(response);
 
         Assert.Contains(
-            document.RootElement.EnumerateArray(),
+            document.RootElement.GetProperty("items").EnumerateArray(),
             movement => movement.GetProperty("productId").GetInt32() == productId);
+    }
+
+    [Fact]
+    public async Task StockMovementsByProduct_ReturnsCorrectPaginationMetadata()
+    {
+        using var client = await CreateAdminClientAsync();
+        var productId = await CreateProductAsync(client);
+
+        var firstMovement = await PostMovementAsync(client, productId, 1, 10);
+        var secondMovement = await PostMovementAsync(client, productId, 1, 5);
+
+        Assert.Equal(HttpStatusCode.Created, firstMovement.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, secondMovement.StatusCode);
+
+        var pageOneResponse = await client.GetAsync(
+            $"/api/stockmovements/product/{productId}?page=1&pageSize=1");
+
+        Assert.Equal(HttpStatusCode.OK, pageOneResponse.StatusCode);
+
+        using var pageOne = await ReadJsonAsync(pageOneResponse);
+        var firstPage = pageOne.RootElement;
+
+        Assert.Single(firstPage.GetProperty("items").EnumerateArray());
+        Assert.Equal(1, firstPage.GetProperty("page").GetInt32());
+        Assert.Equal(1, firstPage.GetProperty("pageSize").GetInt32());
+        Assert.Equal(2, firstPage.GetProperty("totalCount").GetInt32());
+        Assert.Equal(2, firstPage.GetProperty("totalPages").GetInt32());
+        Assert.False(firstPage.GetProperty("hasPreviousPage").GetBoolean());
+        Assert.True(firstPage.GetProperty("hasNextPage").GetBoolean());
+
+        var pageTwoResponse = await client.GetAsync(
+            $"/api/stockmovements/product/{productId}?page=2&pageSize=1");
+
+        Assert.Equal(HttpStatusCode.OK, pageTwoResponse.StatusCode);
+
+        using var pageTwo = await ReadJsonAsync(pageTwoResponse);
+        var secondPage = pageTwo.RootElement;
+
+        Assert.Single(secondPage.GetProperty("items").EnumerateArray());
+        Assert.Equal(2, secondPage.GetProperty("page").GetInt32());
+        Assert.True(secondPage.GetProperty("hasPreviousPage").GetBoolean());
+        Assert.False(secondPage.GetProperty("hasNextPage").GetBoolean());
+    }
+
+    [Fact]
+    public async Task GetAllStockMovements_ClampsPageSizeToMaximum()
+    {
+        using var client = await CreateAdminClientAsync();
+
+        var response = await client.GetAsync(
+            "/api/stockmovements?page=1&pageSize=500");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = await ReadJsonAsync(response);
+
+        Assert.Equal(
+            100,
+            document.RootElement.GetProperty("pageSize").GetInt32());
+
+        Assert.True(
+            document.RootElement.GetProperty("items").GetArrayLength() <= 100);
+    }
+
+    [Fact]
+    public async Task GetAllStockMovements_NormalisesInvalidPageNumber()
+    {
+        using var client = await CreateAdminClientAsync();
+
+        var response = await client.GetAsync(
+            "/api/stockmovements?page=0&pageSize=10");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = await ReadJsonAsync(response);
+
+        Assert.Equal(
+            1,
+            document.RootElement.GetProperty("page").GetInt32());
     }
 
     [Fact]

@@ -15,20 +15,25 @@ public class StockMovementsController(IStockMovementService service)
 {
     [HttpGet]
     [ProducesResponseType(200)]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
     {
-        return Ok(await service.GetAllAsync());
+        return Ok(await service.GetAllAsync(page, pageSize));
     }
 
     [HttpGet("product/{productId:int}")]
     [ProducesResponseType(200)]
     [ProducesResponseType(400)]
-    public async Task<IActionResult> GetByProduct(int productId)
+    public async Task<IActionResult> GetByProduct(
+        int productId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
     {
         if (productId <= 0)
             return BadRequest(new { message = "Invalid product ID." });
 
-        return Ok(await service.GetByProductAsync(productId));
+        return Ok(await service.GetByProductAsync(productId, page, pageSize));
     }
 
     [Authorize(Roles = "Admin,Manager,Staff")]
@@ -52,5 +57,3 @@ public class StockMovementsController(IStockMovementService service)
         }
     }
 }
-
-

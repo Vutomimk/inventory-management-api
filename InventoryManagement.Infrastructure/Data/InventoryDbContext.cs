@@ -1,4 +1,4 @@
-﻿using InventoryManagement.Domain.Entities;
+using InventoryManagement.Domain.Entities;
 using InventoryManagement.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -102,6 +102,7 @@ public class InventoryDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(m => new { m.ProductId, m.CreatedAtUtc });
+            entity.HasIndex(m => new { m.CreatedAtUtc, m.Id });
         });
     }
 }

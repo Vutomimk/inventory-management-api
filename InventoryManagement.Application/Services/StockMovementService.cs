@@ -1,3 +1,4 @@
+﻿using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.DTOs.StockMovements;
 using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Domain.Entities;
@@ -38,17 +39,39 @@ public class StockMovementService(IStockMovementRepository repository)
         return Map(movement);
     }
 
-    public async Task<IReadOnlyList<StockMovementResponseDto>> GetByProductAsync(
-        int productId)
+    public async Task<PagedResult<StockMovementResponseDto>> GetByProductAsync(
+        int productId, int page, int pageSize)
     {
-        var movements = await repository.GetByProductAsync(productId);
-        return movements.Select(Map).ToList();
+        return await GetPagedResultAsync(
+            page, pageSize,
+            (p, s) => repository.GetByProductAsync(productId, p, s));
     }
 
-    public async Task<IReadOnlyList<StockMovementResponseDto>> GetAllAsync()
+    public async Task<PagedResult<StockMovementResponseDto>> GetAllAsync(
+        int page, int pageSize)
     {
-        var movements = await repository.GetAllAsync();
-        return movements.Select(Map).ToList();
+        return await GetPagedResultAsync(
+            page, pageSize,
+            repository.GetAllAsync);
+    }
+
+    private async Task<PagedResult<StockMovementResponseDto>> GetPagedResultAsync(
+        int page,
+        int pageSize,
+        Func<int, int, Task<(IReadOnlyList<StockMovement> Items, int TotalCount)>> getItems)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var result = await getItems(page, pageSize);
+
+        return new PagedResult<StockMovementResponseDto>
+        {
+            Items = result.Items.Select(Map).ToList(),
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = result.TotalCount
+        };
     }
 
     private static StockMovementResponseDto Map(StockMovement movement) => new()

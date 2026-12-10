@@ -146,6 +146,8 @@ namespace InventoryManagement.API.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAtUtc", "Id");
+
                     b.HasIndex("ProductId", "CreatedAtUtc");
 
                     b.ToTable("StockMovements");

@@ -1,4 +1,4 @@
-using InventoryManagement.Application.Interfaces;
+﻿using InventoryManagement.Application.Interfaces;
 using InventoryManagement.Domain.Entities;
 using InventoryManagement.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -54,23 +54,42 @@ public class StockMovementRepository(InventoryDbContext context)
         return movement;
     }
 
-    public async Task<IReadOnlyList<StockMovement>> GetByProductAsync(
-        int productId)
+    public async Task<(IReadOnlyList<StockMovement> Items, int TotalCount)>
+        GetByProductAsync(int productId, int page, int pageSize)
     {
-        return await context.StockMovements
+        var query = context.StockMovements
             .AsNoTracking()
             .Include(m => m.Product)
-            .Where(m => m.ProductId == productId)
+            .Where(m => m.ProductId == productId);
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
             .OrderByDescending(m => m.CreatedAtUtc)
+            .ThenByDescending(m => m.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
+
+        return (items, totalCount);
     }
 
-    public async Task<IReadOnlyList<StockMovement>> GetAllAsync()
+    public async Task<(IReadOnlyList<StockMovement> Items, int TotalCount)>
+        GetAllAsync(int page, int pageSize)
     {
-        return await context.StockMovements
+        var query = context.StockMovements
             .AsNoTracking()
-            .Include(m => m.Product)
+            .Include(m => m.Product);
+
+        var totalCount = await query.CountAsync();
+
+        var items = await query
             .OrderByDescending(m => m.CreatedAtUtc)
+            .ThenByDescending(m => m.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
+
+        return (items, totalCount);
     }
 }

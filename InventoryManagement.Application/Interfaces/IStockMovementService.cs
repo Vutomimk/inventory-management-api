@@ -1,3 +1,4 @@
+﻿using InventoryManagement.Application.DTOs.Products;
 using InventoryManagement.Application.DTOs.StockMovements;
 
 namespace InventoryManagement.Application.Interfaces;
@@ -5,6 +6,10 @@ namespace InventoryManagement.Application.Interfaces;
 public interface IStockMovementService
 {
     Task<StockMovementResponseDto> CreateAsync(CreateStockMovementDto dto);
-    Task<IReadOnlyList<StockMovementResponseDto>> GetByProductAsync(int productId);
-    Task<IReadOnlyList<StockMovementResponseDto>> GetAllAsync();
+
+    Task<PagedResult<StockMovementResponseDto>> GetByProductAsync(
+        int productId, int page, int pageSize);
+
+    Task<PagedResult<StockMovementResponseDto>> GetAllAsync(
+        int page, int pageSize);
 }
