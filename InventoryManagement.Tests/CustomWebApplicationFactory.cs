@@ -1,4 +1,5 @@
-﻿using InventoryManagement.Infrastructure.Data;
+﻿using System.Globalization;
+using InventoryManagement.Infrastructure.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -15,6 +16,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     public CustomWebApplicationFactory()
     {
+        // Keep SQLite decimal comparisons consistent across regional settings.
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
         Environment.SetEnvironmentVariable(
             "ConnectionStrings__DefaultConnection",
             "Data Source=unused-test-database.db");
@@ -99,4 +105,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         }
     }
 }
+
+
 
